@@ -963,11 +963,345 @@ def build_readme() -> str:
     return "\n".join(lines)
 
 
+def build_run_sh() -> str:
+    run_cmds = {
+        0: r"""echo "=== Kali Linux Setup & Tool Verification ==="
+read -r -p "Run 'sudo apt update' and install common tools? [y/N]: " ans
+if [[ "$ans" =~ ^[yY]$ ]]; then
+  sudo apt update
+  sudo apt install -y nmap john ufw snort openssl gpg wireshark python3 python3-pip git curl wget
+fi
+echo ""
+echo "=== Checking Installed Versions ==="
+for cmd in "nmap --version" "john --version" "snort -V" "openssl version" "gpg --version" "wireshark --version" "python3 --version"; do
+  echo ">>> $cmd"
+  eval "$cmd" 2>/dev/null | head -n 2 || echo "Not installed yet"
+  echo ""
+done""",
+        2: r"""echo "=== Practical 2: Nmap ==="
+echo ">>> ip addr"
+ip addr | grep -E "inet |^[0-9]+:"
+echo ""
+echo ">>> nmap 127.0.0.1"
+nmap 127.0.0.1
+echo ""
+echo ">>> nmap -sV 127.0.0.1"
+nmap -sV 127.0.0.1
+echo ""
+echo ">>> nmap -p 22,80,443 127.0.0.1"
+nmap -p 22,80,443 127.0.0.1""",
+        3: r"""echo "=== Practical 3: OpenVAS / GVM ==="
+if ! command -v gvm-start >/dev/null 2>&1; then
+  read -r -p "GVM not found. Install 'gvm' via apt? [y/N]: " ans
+  if [[ "$ans" =~ ^[yY]$ ]]; then
+    sudo apt update && sudo apt install -y gvm
+    sudo gvm-setup
+  fi
+fi
+sudo gvm-check-setup || true
+read -r -p "Start GVM services now? [y/N]: " start_ans
+if [[ "$start_ans" =~ ^[yY]$ ]]; then
+  sudo gvm-start
+  echo "Open in browser: https://127.0.0.1:9392"
+fi""",
+        4: r"""echo "=== Practical 4: John the Ripper ==="
+mkdir -p ~/cs-lab/p4 && cd ~/cs-lab/p4
+echo -n "hello123" > password.txt
+openssl passwd -1 -salt demo hello123 > hash.txt
+echo "Generated hash: $(cat hash.txt)"
+echo -e "password\nhello123\nadmin123\nwelcome" > wordlist.txt
+echo ""
+echo ">>> Running John the Ripper..."
+john --format=md5crypt --wordlist=wordlist.txt hash.txt
+echo ""
+echo ">>> Recovered password:"
+john --show --format=md5crypt hash.txt""",
+        5: r"""echo "=== Practical 5: UFW Firewall ==="
+sudo ufw status
+echo ">>> Enabling UFW and allowing SSH (22/tcp)..."
+sudo ufw allow 22/tcp
+sudo ufw --force enable
+echo ">>> Denying port 8080/tcp..."
+sudo ufw deny 8080/tcp
+sudo ufw status numbered
+read -r -p "Press Enter to delete the test deny 8080/tcp rule..." _
+sudo ufw delete deny 8080/tcp
+sudo ufw status numbered""",
+        6: r"""echo "=== Practical 6: Snort ==="
+ip a | grep -E "inet |^[0-9]+:"
+echo ""
+snort -V || echo "Snort not installed. Install with: sudo apt install snort -y"
+if [ -f /etc/snort/snort.conf ]; then
+  echo ">>> Testing Snort config..."
+  sudo snort -T -c /etc/snort/snort.conf
+else
+  echo "Note: /etc/snort/snort.conf not found (Snort 3 uses /etc/snort/snort.lua)."
+fi""",
+        7: r"""echo "=== Practical 7: OpenSSL Encryption & Decryption ==="
+mkdir -p ~/cs-lab/p7 && cd ~/cs-lab/p7
+echo "--- Part A: Symmetric (AES-256-CBC) ---"
+echo "This is my secret message" > message.txt
+openssl enc -aes-256-cbc -salt -pbkdf2 -pass pass:lab123 -in message.txt -out message.enc
+openssl enc -d -aes-256-cbc -pbkdf2 -pass pass:lab123 -in message.enc -out decrypted.txt
+echo "Decrypted: $(cat decrypted.txt)"
+echo ""
+echo "--- Part B: Asymmetric (RSA-2048) ---"
+openssl genpkey -algorithm RSA -out private.pem -pkeyopt rsa_keygen_bits:2048
+openssl pkey -in private.pem -pubout -out public.pem
+echo "Hello Cybersecurity" > secret.txt
+openssl pkeyutl -encrypt -pubin -inkey public.pem -in secret.txt -out secret.enc
+openssl pkeyutl -decrypt -inkey private.pem -in secret.enc -out recovered.txt
+echo "Recovered: $(cat recovered.txt)" """,
+        8: r"""echo "=== Practical 8: OWASP ZAP ==="
+if ! command -v zaproxy >/dev/null 2>&1; then
+  read -r -p "zaproxy not found. Install via apt? [y/N]: " ans
+  if [[ "$ans" =~ ^[yY]$ ]]; then
+    sudo apt update && sudo apt install -y zaproxy
+  fi
+fi
+echo "Launching OWASP ZAP..."
+zaproxy >/dev/null 2>&1 &
+echo "ZAP started in background." """,
+        9: r"""echo "=== Practical 9: SQL Injection (DVWA) ==="
+if [ -d /var/www/html/DVWA ]; then
+  sudo service apache2 start
+  sudo service mariadb start
+  echo "DVWA is ready at: http://127.0.0.1/DVWA/"
+else
+  echo "DVWA not found at /var/www/html/DVWA."
+  read -r -p "Install apache2, mariadb, php and clone DVWA? [y/N]: " ans
+  if [[ "$ans" =~ ^[yY]$ ]]; then
+    sudo apt update && sudo apt install -y apache2 mariadb-server php php-mysqli php-gd git
+    sudo service apache2 start
+    sudo service mariadb start
+    sudo git clone https://github.com/digininja/DVWA.git /var/www/html/DVWA
+    sudo cp /var/www/html/DVWA/config/config.inc.php.dist /var/www/html/DVWA/config/config.inc.php
+    echo "Cloned DVWA. Configure DB credentials in /var/www/html/DVWA/config/config.inc.php and open http://127.0.0.1/DVWA/"
+  fi
+fi""",
+        10: r"""echo "=== Practical 10: Cross-Site Scripting (XSS) ==="
+echo ">>> Python output encoding prevention demo:"
+python3 -c "import html; u = \"<script>alert('XSS')</script>\"; print('Raw: ', u); print('Safe:', html.escape(u))"
+echo ""
+if [ -d /var/www/html/DVWA ]; then
+  sudo service apache2 start 2>/dev/null || true
+  echo "Open DVWA XSS (Reflected): http://127.0.0.1/DVWA/vulnerabilities/xss_r/"
+fi""",
+        11: r"""echo "=== Practical 11: Secure Coding Practices ==="
+mkdir -p ~/cs-lab/p11 && cd ~/cs-lab/p11
+cat <<'__PY__' > secure_app.py
+import hashlib
+import re
+import html
+
+username = input("Enter username: ")
+if not re.fullmatch(r"[a-zA-Z0-9_]{3,20}", username):
+    print("Invalid username")
+else:
+    print("Valid username")
+
+password = "MyPassword123"
+hashed_password = hashlib.sha256(password.encode()).hexdigest()
+print("Password Hash:", hashed_password)
+
+user_input = "<script>alert('XSS')</script>"
+safe_input = html.escape(user_input)
+print("Safe Output:", safe_input)
+__PY__
+python3 secure_app.py""",
+        12: r"""echo "=== Practical 12: Digital Signature using GPG ==="
+mkdir -p ~/cs-lab/p12 && cd ~/cs-lab/p12
+if ! gpg --list-secret-keys --with-colons | grep -q "^sec"; then
+  echo "No GPG secret key found. Launching key generation..."
+  gpg --full-generate-key
+fi
+gpg --list-keys
+echo "This is my digital signature practical" > document.txt
+gpg --clearsign --yes document.txt
+echo ">>> Verifying signature:"
+gpg --verify document.txt.asc""",
+        13: r"""echo "=== Practical 13: Network Traffic Analysis (Wireshark) ==="
+if command -v wireshark >/dev/null 2>&1; then
+  echo "Launching Wireshark in background..."
+  wireshark >/dev/null 2>&1 &
+else
+  echo "Wireshark not found. Install with: sudo apt install wireshark -y"
+fi
+echo ">>> Generating sample ICMP traffic (ping -c 4 google.com)..."
+ping -c 4 google.com""",
+    }
+
+    lines = [
+        "echo `# <#` >/dev/null",
+        "# CS Lab - interactive View/Run menu. Usage: curl -sL <url> | bash",
+        "",
+    ]
+    nums = [str(p["num"]) for p in PRACTICALS]
+
+    for p in PRACTICALS:
+        n = p["num"]
+        lines.append(f"name_{n}='{bash_escape_single_quoted(p['name'])}'")
+        lines.append(f"tag_{n}='{bash_escape_single_quoted(p['tag'])}'")
+        lines.append(f"nsec_{n}={len(p['sections'])}")
+        for idx, (sec_title, sec_body) in enumerate(p["sections"]):
+            lines.append(f"sh_{n}_{idx}='{bash_escape_single_quoted(sec_title)}'")
+            lines.append(f"s_{n}_{idx}() {{ cat <<'__CS_EOF__'")
+            lines.append(sec_body)
+            lines.append("__CS_EOF__")
+            lines.append("}")
+        lines.append(f"run_src_{n}() {{ cat <<'__CS_RUN_EOF__'")
+        lines.append(run_cmds[n])
+        lines.append("__CS_RUN_EOF__")
+        lines.append("}")
+        lines.append("")
+
+    lines.extend(
+        [
+            f'NUMS="{" ".join(nums)}"',
+            "",
+            'valid() { [[ "$1" =~ ^[0-9]+$ ]] && declare -p "name_$1" >/dev/null 2>&1; }',
+            "show() {",
+            '  local n=$1 nm="name_$1" tg="tag_$1" ns="nsec_$1" i sh',
+            "  echo",
+            '  if [ "$n" = "0" ]; then echo "===== ${!nm} ====="; else echo "===== Practical $n: ${!nm} ====="; fi',
+            '  [ -n "${!tg}" ] && echo "(${!tg})"',
+            "  for ((i=0;i<${!ns};i++)); do",
+            '    sh="sh_${n}_${i}"',
+            "    echo",
+            '    echo "--- ${!sh} ---"',
+            '    "s_${n}_${i}"',
+            "  done",
+            "  echo",
+            "}",
+            "",
+            "launch_run() {",
+            '  local n=$1 mode=$2 tmp="/tmp/cs_lab_p${1}.sh"',
+            '  "run_src_${n}" > "$tmp"',
+            '  chmod +x "$tmp"',
+            '  if [ "$mode" = "here" ]; then',
+            '    bash "$tmp"',
+            "    return",
+            "  fi",
+            '  if [ "$(uname -s)" = "Darwin" ]; then',
+            '    osascript -e "tell application \\"Terminal\\" to do script \\"bash $tmp\\"" >/dev/null 2>&1 && echo "Opened in new Terminal window." && return',
+            "  fi",
+            '  if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then',
+            '    for term in xfce4-terminal gnome-terminal konsole mate-terminal x-terminal-emulator xterm; do',
+            '      if command -v "$term" >/dev/null 2>&1; then',
+            '        case "$term" in',
+            '          xfce4-terminal) "$term" --title="CS Lab - Practical $n" -e "bash -c \'bash $tmp; exec bash\'" >/dev/null 2>&1 & ;;',
+            '          gnome-terminal) "$term" -- bash -c "bash $tmp; exec bash" >/dev/null 2>&1 & ;;',
+            '          *) "$term" -e "bash -c \'bash $tmp; exec bash\'" >/dev/null 2>&1 & ;;',
+            "        esac",
+            '        echo "Launched Practical $n in a new $term window."',
+            "        return",
+            "      fi",
+            "    done",
+            "  fi",
+            '  echo "No GUI terminal detected; running in current terminal..."',
+            '  bash "$tmp"',
+            "}",
+            "",
+            "if [ $# -gt 0 ]; then",
+            '  if valid "$1"; then',
+            '    if [ "${2:-}" = "run" ]; then launch_run "$1" here; else show "$1"; fi',
+            "    exit 0",
+            "  fi",
+            '  echo "Available: $NUMS"; exit 1',
+            "fi",
+            "",
+            "if [ -r /dev/tty ]; then TTY=/dev/tty; else TTY=/dev/stdin; fi",
+            "while true; do",
+            "  echo",
+            '  echo "========== CS Lab: Security Practicals (View / Run) =========="',
+            "  echo",
+            "  for i in $NUMS; do",
+            '    nm="name_$i"',
+            '    printf "%4d. %s\\n" "$i" "${!nm}"',
+            "  done",
+            "  echo",
+            '  echo "   q. Quit"',
+            '  printf "Select practical number: "',
+            '  read -r c < "$TTY" || exit 0',
+            '  case "$c" in',
+            "    q|Q) exit 0 ;;",
+            '    *) if valid "$c"; then',
+            '         echo "  [v] View guide   [r] Run in new terminal   [c] Run here   [b] Back"',
+            '         printf "  Action [v/r/c/b]: "',
+            '         read -r act < "$TTY" || exit 0',
+            '         case "$act" in',
+            '           r|R) launch_run "$c" new ;;',
+            '           c|C) launch_run "$c" here; printf "Press Enter for menu..."; read -r _ < "$TTY" || exit 0 ;;',
+            "           b|B) ;;",
+            '           *) show "$c"; printf "Press Enter for menu..."; read -r _ < "$TTY" || exit 0 ;;',
+            "         esac",
+            '       else echo "Invalid choice"; fi ;;',
+            "  esac",
+            "done",
+            "exit",
+            "#>",
+            "# CS Lab - menu viewer (PowerShell). Usage: irm <url> | iex",
+            "$names = @{}",
+            "$tags = @{}",
+            "$secs = @{}",
+        ]
+    )
+
+    for p in PRACTICALS:
+        n = p["num"]
+        ps_name = p["name"].replace("'", "''")
+        ps_tag = p["tag"].replace("'", "''")
+        lines.append(f"$names[{n}] = '{ps_name}'")
+        lines.append(f"$tags[{n}] = '{ps_tag}'")
+        lines.append(f"$secs[{n}] = @()")
+        for sec_title, sec_body in p["sections"]:
+            ps_sec = sec_title.replace("'", "''")
+            lines.append(f"$secs[{n}] += ,@('{ps_sec}', @'")
+            lines.append(sec_body)
+            lines.append("'@)")
+
+    lines.extend(
+        [
+            f"$nums = @({','.join(nums)})",
+            "",
+            "while ($true) {",
+            '  Write-Host ""',
+            '  Write-Host "========== CS Lab: Security Practicals (View / Run) =========="',
+            '  Write-Host ""',
+            '  foreach ($i in $nums) { Write-Host ("{0,4}. {1}" -f $i, $names[$i]) }',
+            '  Write-Host ""',
+            '  Write-Host "   q. Quit"',
+            '  $c = Read-Host "Select practical number"',
+            "  if ($c -match '^[qQ]$') { break }",
+            "  $n = 0",
+            "  if ([int]::TryParse($c, [ref]$n) -and $names.ContainsKey($n)) {",
+            '    $act = Read-Host "  [v] View guide  [b] Back (Run mode is for Kali/Linux bash)"',
+            "    if ($act -match '^[bB]$') { continue }",
+            '    Write-Host ""',
+            '    if ($n -eq 0) { Write-Host ("===== {0} =====" -f $names[$n]) } else { Write-Host ("===== Practical {0}: {1} =====" -f $n, $names[$n]) }',
+            '    if ($tags[$n]) { Write-Host ("({0})" -f $tags[$n]) }',
+            "    foreach ($s in $secs[$n]) {",
+            '      Write-Host ""',
+            '      Write-Host ("--- {0} ---" -f $s[0])',
+            "      Write-Host $s[1]",
+            "    }",
+            '    Write-Host ""',
+            '    [void](Read-Host "Press Enter for menu")',
+            '  } else { Write-Host "Invalid choice" }',
+            "}",
+            "",
+        ]
+    )
+
+    return "\n".join(lines)
+
+
 def main() -> None:
     out_dir = Path(__file__).resolve().parent
     (out_dir / "cs-lab.sh").write_text(build_sh(), encoding="utf-8", newline="\n")
+    (out_dir / "cs-lab-run.sh").write_text(build_run_sh(), encoding="utf-8", newline="\n")
     (out_dir / "README.md").write_text(build_readme(), encoding="utf-8", newline="\n")
-    print("Generated cs-lab.sh and README.md")
+    print("Generated cs-lab.sh, cs-lab-run.sh, and README.md")
 
 
 if __name__ == "__main__":
