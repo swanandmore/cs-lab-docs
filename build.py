@@ -793,6 +793,323 @@ Step 8: Stop capturing and save your capture as a .pcapng file if required.""",
 ]
 
 
+WINDOWS_GUIDES = {
+    0: """## 1. Our practical preparation roadmap
+You have 12 practicals, and we'll prepare them in this order.
+  No. | Practical                        | Main tool
+  ----+----------------------------------+----------------
+  2   | Port and service scanning        | Nmap
+  3   | Vulnerability scanning           | OpenVAS / GVM (Docker / Kali VM)
+  4   | Password cracking                | John the Ripper
+  5   | Firewall configuration           | Windows Firewall (netsh / PowerShell)
+  6   | Intrusion detection              | Snort
+  7   | Encryption and decryption        | OpenSSL
+  8   | Web application security testing | OWASP ZAP
+  9   | SQL Injection                    | DVWA / SQL
+  10  | Cross-Site Scripting             | DVWA / Browser
+  11  | Secure coding practices          | Python
+  12  | Digital signatures               | GPG (Gpg4win)
+  13  | Network traffic analysis         | Wireshark
+
+## 2. Prepare Windows (PowerShell / CMD)
+Step 1: Open PowerShell (Run as Administrator for firewall/packet tasks).
+
+Step 2: Install common tools using winget:
+    winget install Insecure.Nmap
+    winget install ShiningLight.OpenSSL.Light
+    winget install GnuPG.Gpg4win
+    winget install WiresharkFoundation.Wireshark
+    winget install Python.Python.3.12
+    winget install Git.Git
+    winget install OWASP.ZAP
+
+Step 3: Verify installations (open a new PowerShell after installing):
+    nmap --version
+    openssl version
+    gpg --version
+    python --version
+    git --version
+
+Tip: Git for Windows also includes Git Bash and openssl.exe.""",
+    2: """What is Nmap?
+Nmap stands for Network Mapper. It discovers hosts, open ports, and services running on a network.
+
+Installation on Windows:
+    winget install Insecure.Nmap
+
+Perform the practical (PowerShell / CMD):
+Step 1: Check your machine's IP address:
+    ipconfig
+
+Step 2: Scan your own machine:
+    nmap 127.0.0.1
+
+Step 3: Perform a service version scan:
+    nmap -sV 127.0.0.1
+
+Step 4: Scan specific ports:
+    nmap -p 22,80,443 127.0.0.1
+
+Built-in PowerShell port check (no Nmap needed):
+    Test-NetConnection 127.0.0.1 -Port 80
+
+Understand the output:
+  Output  | Meaning
+  --------+-----------------------------
+  PORT    | Port number
+  STATE   | Open, closed, filtered
+  SERVICE | Service associated with port
+  VERSION | Detected service version""",
+    3: """What is OpenVAS?
+OpenVAS (part of Greenbone Vulnerability Management / GVM) is a Linux-based vulnerability scanner.
+
+Running from Windows:
+Option A (Docker Desktop on Windows):
+    docker run -d -p 9392:9392 --name gvm immauss/openvas
+
+Option B (Kali Linux VM in VMware/VirtualBox):
+    sudo apt update && sudo apt install gvm -y
+    sudo gvm-setup
+    sudo gvm-start
+
+Then open in your Windows browser:
+    https://127.0.0.1:9392
+
+Perform the practical:
+1. Log in to the Greenbone dashboard.
+2. Go to Scans -> Targets and create a target (your lab machine).
+3. Create and start a scan task.
+4. Open the report and inspect Critical / High / Medium / Low / Log findings.""",
+    4: """What is John the Ripper?
+John the Ripper is a password auditing tool that tests password hashes against wordlists.
+
+Installation on Windows:
+Download John the Ripper Jumbo for Windows from openwall.com/john (or run in WSL/Kali).
+
+Perform the practical (PowerShell):
+Step 1: Create a sample password file:
+    "hello123" | Out-File -Encoding ascii password.txt
+
+Step 2: Generate a SHA-256 hash using Python:
+    python -c "import hashlib; print(hashlib.sha256(b'hello123').hexdigest())" | Out-File -Encoding ascii hash.txt
+
+Step 3: Create a small wordlist:
+    @("password","hello123","admin123","welcome") | Out-File -Encoding ascii wordlist.txt
+
+Step 4: Run John:
+    john --format=raw-sha256 --wordlist=wordlist.txt hash.txt
+
+Step 5: Display recovered password:
+    john --show --format=raw-sha256 hash.txt""",
+    5: """What is a firewall?
+A firewall monitors and controls incoming and outgoing network traffic using rules.
+
+Perform the practical on Windows (Run PowerShell / CMD as Administrator):
+Step 1: Check firewall status (CMD or PowerShell):
+    netsh advfirewall show allprofiles
+  Or in PowerShell:
+    Get-NetFirewallProfile | Select-Object Name, Enabled
+
+Step 2: Ensure the firewall is enabled:
+    netsh advfirewall set allprofiles state on
+
+Step 3: Allow incoming SSH (port 22):
+    New-NetFirewallRule -DisplayName "Allow SSH" -Direction Inbound -LocalPort 22 -Protocol TCP -Action Allow
+
+Step 4: Block incoming traffic on port 8080:
+    New-NetFirewallRule -DisplayName "Block 8080" -Direction Inbound -LocalPort 8080 -Protocol TCP -Action Block
+
+Step 5: Verify the rule exists:
+    Get-NetFirewallRule -DisplayName "Block 8080" | Select-Object DisplayName, Enabled, Action
+
+Step 6: Remove the test rule when finished:
+    Remove-NetFirewallRule -DisplayName "Block 8080" """,
+    6: """What is Snort?
+Snort is an open-source Network Intrusion Detection and Prevention System (IDS/IPS).
+
+Installation on Windows:
+Download the Windows installer from snort.org (installs to C:\\Snort) and install Npcap.
+
+Perform the practical (Run CMD / PowerShell as Administrator):
+Step 1: Check network interfaces:
+    ipconfig
+    C:\\Snort\\bin\\snort.exe -W
+
+Step 2: Check Snort version:
+    C:\\Snort\\bin\\snort.exe -V
+
+Step 3: Add a detection rule in C:\\Snort\\rules\\local.rules:
+    alert icmp any any -> any any (msg:"ICMP Traffic Detected"; sid:1000001; rev:1;)
+
+Step 4: Test the configuration:
+    C:\\Snort\\bin\\snort.exe -T -c C:\\Snort\\etc\\snort.conf
+
+Step 5: Run packet/alert mode on interface 1:
+    C:\\Snort\\bin\\snort.exe -A console -i 1 -c C:\\Snort\\etc\\snort.conf""",
+    7: """What is OpenSSL?
+OpenSSL is a cryptographic toolkit for encryption, decryption, hashing, and certificates.
+
+Installation on Windows:
+    winget install ShiningLight.OpenSSL.Light
+(Or use OpenSSL included with Git for Windows: "C:\\Program Files\\Git\\usr\\bin\\openssl.exe")
+
+Part A: Symmetric encryption (AES-256-CBC) in PowerShell:
+Step 1: Create a text file:
+    "This is my secret message" | Out-File -Encoding ascii message.txt
+
+Step 2: Encrypt the file (enter a password when prompted):
+    openssl enc -aes-256-cbc -salt -pbkdf2 -in message.txt -out message.enc
+
+Step 3: Decrypt the file:
+    openssl enc -d -aes-256-cbc -pbkdf2 -in message.enc -out decrypted.txt
+
+Step 4: Check the decrypted content:
+    Get-Content decrypted.txt
+
+Part B: Asymmetric encryption (RSA-2048) in PowerShell:
+Step 1: Generate private key:
+    openssl genpkey -algorithm RSA -out private.pem -pkeyopt rsa_keygen_bits:2048
+
+Step 2: Extract public key:
+    openssl pkey -in private.pem -pubout -out public.pem
+
+Step 3: Create a short message:
+    "Hello Cybersecurity" | Out-File -Encoding ascii secret.txt
+
+Step 4: Encrypt with public key:
+    openssl pkeyutl -encrypt -pubin -inkey public.pem -in secret.txt -out secret.enc
+
+Step 5: Decrypt with private key:
+    openssl pkeyutl -decrypt -inkey private.pem -in secret.enc -out recovered.txt
+
+Step 6: Verify:
+    Get-Content recovered.txt""",
+    8: """What is OWASP ZAP?
+OWASP ZAP (Zed Attack Proxy) is a web application security testing proxy.
+
+Installation on Windows:
+    winget install OWASP.ZAP
+
+Perform the practical:
+1. Open OWASP ZAP from the Start Menu.
+2. Select a temporary session.
+3. Open your browser via ZAP's Automated/Manual Explore option.
+4. Visit a local test app URL, e.g.: http://127.0.0.1:8080
+5. Inspect the Alerts tab for missing security headers, cookie flags, XSS, or SQLi indicators.
+6. Export/generate a report.""",
+    9: """What is SQL Injection?
+SQL Injection occurs when untrusted user input manipulates a database SQL query.
+
+Part A: Set up DVWA on Windows
+Option 1 (Docker Desktop):
+    docker run --rm -it -p 80:80 vulnerables/web-dvwa
+  Then open: http://127.0.0.1/
+
+Option 2 (XAMPP):
+  Install XAMPP (Apache + MariaDB + PHP), place DVWA in C:\\xampp\\htdocs\\DVWA, start Apache & MySQL, and open http://127.0.0.1/DVWA/
+
+Part B: Perform the demonstration
+1. Log in to DVWA (admin / password) and create/reset the database.
+2. Set DVWA Security to Low.
+3. Open SQL Injection and test user input behavior.
+
+Part C: Prevention (Python parameterized query):
+    cursor.execute(
+        "SELECT * FROM users WHERE username = %s",
+        (username,)
+    )""",
+    10: """What is XSS?
+Cross-Site Scripting (XSS) executes untrusted JavaScript in a user's browser.
+
+Part A: Perform the practical on Windows
+1. Open DVWA in your browser (from Practical 9).
+2. Set DVWA Security to Low.
+3. Open XSS (Reflected) and test:
+    <script>alert('XSS Demonstration')</script>
+
+Part B: Prevention demo in PowerShell (Python):
+    python -c "import html; u = \\"<script>alert('XSS')</script>\\"; print(html.escape(u))"
+
+Output:
+    &lt;script&gt;alert(&#x27;XSS&#x27;)&lt;/script&gt;""",
+    11: """What is secure coding?
+Writing programs that validate input, encode output, and hash passwords safely.
+
+Perform the practical in PowerShell:
+Step 1: Create secure_app.py:
+    @'
+    import hashlib, re, html
+
+    username = input("Enter username: ")
+    if not re.fullmatch(r"[a-zA-Z0-9_]{3,20}", username):
+        print("Invalid username")
+    else:
+        print("Valid username")
+
+    password = "MyPassword123"
+    hashed_password = hashlib.sha256(password.encode()).hexdigest()
+    print("Password Hash:", hashed_password)
+
+    user_input = "<script>alert('XSS')</script>"
+    print("Safe Output:", html.escape(user_input))
+    '@ | Out-File -Encoding utf8 secure_app.py
+
+Step 2: Run the script:
+    python secure_app.py
+
+Step 3: Test with:
+    rahul123   (Valid)
+    rahul@123  (Invalid)""",
+    12: """What is GPG?
+GPG (GNU Privacy Guard) provides encryption and digital signatures.
+
+Installation on Windows:
+    winget install GnuPG.Gpg4win
+
+Perform the practical (PowerShell / CMD):
+Step 1: Generate a key pair:
+    gpg --full-generate-key
+
+Step 2: List your keys:
+    gpg --list-keys
+
+Step 3: Create a sample file:
+    "This is my digital signature practical" | Out-File -Encoding ascii document.txt
+
+Step 4: Sign the document (creates document.txt.asc):
+    gpg --clearsign document.txt
+
+Step 5: Verify the signature:
+    gpg --verify document.txt.asc
+
+Step 6: Modify a copy of document.txt.asc and run gpg --verify again to observe signature failure.""",
+    13: """What is Wireshark?
+Wireshark captures and analyzes network packets.
+
+Installation on Windows:
+    winget install WiresharkFoundation.Wireshark
+
+Perform the practical:
+Step 1: Open Wireshark from the Start Menu.
+Step 2: Select your active interface (Wi-Fi, Ethernet, or Adapter for loopback traffic capture).
+Step 3: Start capturing packets.
+Step 4: Open PowerShell or CMD and generate ICMP traffic (note -n on Windows):
+    ping -n 4 google.com
+
+Step 5: Apply display filters in Wireshark:
+  Filter               | Purpose
+  ---------------------+----------------------------------
+  icmp                 | Shows ICMP packets
+  dns                  | Shows DNS packets
+  tcp                  | Shows TCP packets
+  udp                  | Shows UDP packets
+  http                 | Shows HTTP packets
+  ip.addr == 127.0.0.1 | Shows localhost packets
+
+Step 6: Inspect Source IP, Destination IP, Protocol, and Length, then save as .pcapng.""",
+}
+
+
 def bash_escape_single_quoted(s: str) -> str:
     return s.replace("'", "'\"'\"'")
 
@@ -882,8 +1199,9 @@ def build_sh() -> str:
         lines.append(f"$secs[{n}] = @()")
         for sec_title, sec_body in p["sections"]:
             ps_sec = sec_title.replace("'", "''")
+            ps_body = WINDOWS_GUIDES.get(n, sec_body) if sec_title in ("Setup guide", "Guide (theory, steps, commands)") else sec_body
             lines.append(f"$secs[{n}] += ,@('{ps_sec}', @'")
-            lines.append(sec_body)
+            lines.append(ps_body)
             lines.append("'@)")
 
     lines.extend(
@@ -892,7 +1210,7 @@ def build_sh() -> str:
             "",
             "while ($true) {",
             '  Write-Host ""',
-            '  Write-Host "========== CS Lab: Security Practicals =========="',
+            '  Write-Host "========== CS Lab: Security Practicals (Windows) =========="',
             '  Write-Host ""',
             '  foreach ($i in $nums) { Write-Host ("{0,4}. {1}" -f $i, $names[$i]) }',
             '  Write-Host ""',

@@ -891,76 +891,38 @@ You have 12 practicals, and we'll prepare them in this order.
   No. | Practical                        | Main tool
   ----+----------------------------------+----------------
   2   | Port and service scanning        | Nmap
-  3   | Vulnerability scanning           | OpenVAS / GVM
+  3   | Vulnerability scanning           | OpenVAS / GVM (Docker / Kali VM)
   4   | Password cracking                | John the Ripper
-  5   | Firewall configuration           | UFW / iptables
+  5   | Firewall configuration           | Windows Firewall (netsh / PowerShell)
   6   | Intrusion detection              | Snort
   7   | Encryption and decryption        | OpenSSL
   8   | Web application security testing | OWASP ZAP
   9   | SQL Injection                    | DVWA / SQL
   10  | Cross-Site Scripting             | DVWA / Browser
   11  | Secure coding practices          | Python
-  12  | Digital signatures               | GPG
+  12  | Digital signatures               | GPG (Gpg4win)
   13  | Network traffic analysis         | Wireshark
 
-We'll use your own Kali machine and locally hosted vulnerable applications wherever possible. Never scan or attack systems without permission.
+## 2. Prepare Windows (PowerShell / CMD)
+Step 1: Open PowerShell (Run as Administrator for firewall/packet tasks).
 
-## 2. First, prepare Kali Linux
-Before starting individual experiments, let's prepare your environment.
+Step 2: Install common tools using winget:
+    winget install Insecure.Nmap
+    winget install ShiningLight.OpenSSL.Light
+    winget install GnuPG.Gpg4win
+    winget install WiresharkFoundation.Wireshark
+    winget install Python.Python.3.12
+    winget install Git.Git
+    winget install OWASP.ZAP
 
-Step 1: Open Kali Linux
-Open VMware and start your Kali Linux virtual machine.
-Open the Terminal.
-You should see something similar to:
-    rahul@kali:~$
-
-Step 2: Update Kali Linux
-Run:
-    sudo apt update
-This updates the package list.
-Then:
-    sudo apt upgrade -y
-This updates installed packages.
-
-Step 3: Install the common tools
-Run:
-    sudo apt install -y \
-      nmap \
-      john \
-      ufw \
-      snort \
-      openssl \
-      gpg \
-      wireshark \
-      python3 \
-      python3-pip \
-      git \
-      curl \
-      wget
-
-Some tools, particularly Snort and Wireshark, may ask configuration questions during installation.
-For Wireshark, allow non-root users to capture packets if prompted.
-
-Step 4: Verify installations
-Run these commands individually:
+Step 3: Verify installations (open a new PowerShell after installing):
     nmap --version
-    john --version
-    snort -V
     openssl version
     gpg --version
-    wireshark --version
-    python3 --version
+    python --version
+    git --version
 
-If they display version information, the corresponding tools are installed.
-
-Important practical exam tip:
-Don't memorize only commands. Understand this pattern:
-1. Install the tool.
-2. Verify installation.
-3. Prepare the input or target.
-4. Execute the command.
-5. Observe the output.
-6. Explain the result.
+Tip: Git for Windows also includes Git Bash and openssl.exe.
 '@)
 $names[2] = 'Introduction to Nmap'
 $tags[2] = 'Beginner friendly'
@@ -970,24 +932,26 @@ Aim: To scan a system for open ports and identify running services using Nmap.
 '@)
 $secs[2] += ,@('Guide (theory, steps, commands)', @'
 What is Nmap?
-Nmap stands for Network Mapper. It is a network scanning tool used to discover hosts, open ports, and services running on a network.
+Nmap stands for Network Mapper. It discovers hosts, open ports, and services running on a network.
 
-Installation:
-    sudo apt install nmap -y
+Installation on Windows:
+    winget install Insecure.Nmap
 
-Perform the practical:
-Step 1: Check your own machine's IP address.
-    ip addr
+Perform the practical (PowerShell / CMD):
+Step 1: Check your machine's IP address:
+    ipconfig
 
-Step 2: Scan your own machine.
+Step 2: Scan your own machine:
     nmap 127.0.0.1
-Here, 127.0.0.1 is the localhost address.
 
-Step 3: Perform a service version scan.
+Step 3: Perform a service version scan:
     nmap -sV 127.0.0.1
 
-Step 4: Scan specific ports.
+Step 4: Scan specific ports:
     nmap -p 22,80,443 127.0.0.1
+
+Built-in PowerShell port check (no Nmap needed):
+    Test-NetConnection 127.0.0.1 -Port 80
 
 Understand the output:
   Output  | Meaning
@@ -1015,41 +979,25 @@ Aim: To identify security vulnerabilities in a system using OpenVAS.
 '@)
 $secs[3] += ,@('Guide (theory, steps, commands)', @'
 What is OpenVAS?
-OpenVAS is a vulnerability scanning tool that checks systems for known security weaknesses, outdated software, and misconfigurations.
-Its modern scanner is part of Greenbone Vulnerability Management (GVM).
+OpenVAS (part of Greenbone Vulnerability Management / GVM) is a Linux-based vulnerability scanner.
 
-Installation on Kali:
-    sudo apt update
-    sudo apt install gvm -y
+Running from Windows:
+Option A (Docker Desktop on Windows):
+    docker run -d -p 9392:9392 --name gvm immauss/openvas
 
-Initialize its feeds and configuration:
+Option B (Kali Linux VM in VMware/VirtualBox):
+    sudo apt update && sudo apt install gvm -y
     sudo gvm-setup
-This can take a long time because vulnerability feeds need to be downloaded.
-
-Check installation:
-    sudo gvm-check-setup
-
-Start the services:
     sudo gvm-start
 
-Open the displayed web interface address, usually:
+Then open in your Windows browser:
     https://127.0.0.1:9392
-Log in using the credentials created during setup.
 
 Perform the practical:
-1. Open the Greenbone dashboard.
-2. Go to Scans.
-3. Create a new target (use your own lab machine or another authorized machine).
-4. Create a scan task.
-5. Start the scan and wait for completion.
-6. Open the report and examine the vulnerabilities and severity levels.
-
-Understand the results:
-- Critical: Very serious vulnerability.
-- High: Significant security risk.
-- Medium: Moderate security risk.
-- Low: Minor security issue.
-- Log: Informational finding.
+1. Log in to the Greenbone dashboard.
+2. Go to Scans -> Targets and create a target (your lab machine).
+3. Create and start a scan task.
+4. Open the report and inspect Critical / High / Medium / Low / Log findings.
 '@)
 $secs[3] += ,@('What to tell your teacher', @'
 "I installed OpenVAS and configured a vulnerability scan against an authorized lab target. It identified possible weaknesses and generated a report with severity levels so that administrators can prioritize security fixes."
@@ -1069,34 +1017,26 @@ Aim: To understand password security and test password hashes using John the Rip
 '@)
 $secs[4] += ,@('Guide (theory, steps, commands)', @'
 What is John the Ripper?
-John the Ripper is a password auditing tool that tests password hashes against possible passwords.
+John the Ripper is a password auditing tool that tests password hashes against wordlists.
 
-Installation:
-    sudo apt install john -y
+Installation on Windows:
+Download John the Ripper Jumbo for Windows from openwall.com/john (or run in WSL/Kali).
 
-Perform the practical:
-Step 1: Create a sample password file.
-    echo -n "hello123" > password.txt
+Perform the practical (PowerShell):
+Step 1: Create a sample password file:
+    "hello123" | Out-File -Encoding ascii password.txt
 
-Step 2: Generate its MD5 hash for this controlled demonstration.
-    openssl passwd -1 -salt demo hello123
-Copy the generated hash.
+Step 2: Generate a SHA-256 hash using Python:
+    python -c "import hashlib; print(hashlib.sha256(b'hello123').hexdigest())" | Out-File -Encoding ascii hash.txt
 
-Step 3: Save the hash in a file.
-    nano hash.txt
-Paste the hash, then save using: Ctrl + O, Enter, Ctrl + X.
+Step 3: Create a small wordlist:
+    @("password","hello123","admin123","welcome") | Out-File -Encoding ascii wordlist.txt
 
-Step 4: Create a small wordlist.
-    echo -e "password\nhello123\nadmin123\nwelcome" > wordlist.txt
+Step 4: Run John:
+    john --format=raw-sha256 --wordlist=wordlist.txt hash.txt
 
-Step 5: Run John.
-    john --format=md5crypt --wordlist=wordlist.txt hash.txt
-
-Step 6: Display the recovered password.
-    john --show --format=md5crypt hash.txt
-
-What happened?
-John tried passwords from the wordlist, hashed each candidate using the specified algorithm, and compared the result with the stored hash.
+Step 5: Display recovered password:
+    john --show --format=raw-sha256 hash.txt
 '@)
 $secs[4] += ,@('What to tell your teacher', @'
 "I generated a sample password hash and used John the Ripper with a wordlist to demonstrate password auditing. It shows why weak and commonly used passwords are vulnerable."
@@ -1116,29 +1056,28 @@ Aim: To configure a firewall to control incoming network traffic.
 '@)
 $secs[5] += ,@('Guide (theory, steps, commands)', @'
 What is a firewall?
-A firewall is a security mechanism that monitors and controls incoming and outgoing network traffic according to predefined rules.
+A firewall monitors and controls incoming and outgoing network traffic using rules.
 
-Installation:
-    sudo apt install ufw -y
+Perform the practical on Windows (Run PowerShell / CMD as Administrator):
+Step 1: Check firewall status (CMD or PowerShell):
+    netsh advfirewall show allprofiles
+  Or in PowerShell:
+    Get-NetFirewallProfile | Select-Object Name, Enabled
 
-Perform the practical:
-Step 1: Check firewall status.
-    sudo ufw status
+Step 2: Ensure the firewall is enabled:
+    netsh advfirewall set allprofiles state on
 
-Step 2: Enable the firewall.
-    sudo ufw enable
+Step 3: Allow incoming SSH (port 22):
+    New-NetFirewallRule -DisplayName "Allow SSH" -Direction Inbound -LocalPort 22 -Protocol TCP -Action Allow
 
-Step 3: Allow SSH traffic if you need remote SSH access.
-    sudo ufw allow 22/tcp
+Step 4: Block incoming traffic on port 8080:
+    New-NetFirewallRule -DisplayName "Block 8080" -Direction Inbound -LocalPort 8080 -Protocol TCP -Action Block
 
-Step 4: Block incoming traffic on port 8080.
-    sudo ufw deny 8080/tcp
+Step 5: Verify the rule exists:
+    Get-NetFirewallRule -DisplayName "Block 8080" | Select-Object DisplayName, Enabled, Action
 
-Step 5: Display firewall rules.
-    sudo ufw status numbered
-
-Step 6: Remove the test rule when finished.
-    sudo ufw delete deny 8080/tcp
+Step 6: Remove the test rule when finished:
+    Remove-NetFirewallRule -DisplayName "Block 8080" 
 '@)
 $secs[5] += ,@('What to tell your teacher', @'
 "I configured UFW, a Linux firewall, to control incoming connections. I created a rule to block traffic on port 8080 and verified that the rule appeared in the firewall configuration."
@@ -1159,30 +1098,26 @@ Aim: To detect suspicious network traffic using Snort.
 $secs[6] += ,@('Guide (theory, steps, commands)', @'
 What is Snort?
 Snort is an open-source Network Intrusion Detection and Prevention System (IDS/IPS).
-It monitors network packets and identifies suspicious traffic using predefined rules.
 
-Installation:
-    sudo apt install snort -y
+Installation on Windows:
+Download the Windows installer from snort.org (installs to C:\Snort) and install Npcap.
 
-Perform the practical:
-Step 1: Find your network interface.
-    ip a
-Look for an interface such as eth0 or ens33.
+Perform the practical (Run CMD / PowerShell as Administrator):
+Step 1: Check network interfaces:
+    ipconfig
+    C:\Snort\bin\snort.exe -W
 
-Step 2: Check the Snort version.
-    snort -V
+Step 2: Check Snort version:
+    C:\Snort\bin\snort.exe -V
 
-Step 3: Create a simple detection rule.
-    sudo nano /etc/snort/rules/local.rules
-Add:
+Step 3: Add a detection rule in C:\Snort\rules\local.rules:
     alert icmp any any -> any any (msg:"ICMP Traffic Detected"; sid:1000001; rev:1;)
 
-Step 4: Test the configuration.
-    sudo snort -T -c /etc/snort/snort.conf
-Note: The exact configuration path and rule-loading options depend on the Snort version. Kali may install Snort 3, which uses a different configuration format from Snort 2. Check your version before running the detection test.
+Step 4: Test the configuration:
+    C:\Snort\bin\snort.exe -T -c C:\Snort\etc\snort.conf
 
-Concept:
-The rule tells Snort to generate an alert when it detects ICMP traffic.
+Step 5: Run packet/alert mode on interface 1:
+    C:\Snort\bin\snort.exe -A console -i 1 -c C:\Snort\etc\snort.conf
 '@)
 $secs[6] += ,@('What to tell your teacher', @'
 "I configured Snort with a custom detection rule to identify ICMP traffic. When matching packets are observed, Snort generates an alert. This demonstrates basic network intrusion detection."
@@ -1202,52 +1137,43 @@ Aim: To encrypt and decrypt files using symmetric and asymmetric encryption.
 '@)
 $secs[7] += ,@('Guide (theory, steps, commands)', @'
 What is OpenSSL?
-OpenSSL is a cryptographic toolkit used for encryption, decryption, hashing, and digital certificate operations.
+OpenSSL is a cryptographic toolkit for encryption, decryption, hashing, and certificates.
 
-Installation:
-    sudo apt install openssl -y
+Installation on Windows:
+    winget install ShiningLight.OpenSSL.Light
+(Or use OpenSSL included with Git for Windows: "C:\Program Files\Git\usr\bin\openssl.exe")
 
-Part A: Symmetric encryption
-Symmetric encryption uses the same key to encrypt and decrypt data.
+Part A: Symmetric encryption (AES-256-CBC) in PowerShell:
+Step 1: Create a text file:
+    "This is my secret message" | Out-File -Encoding ascii message.txt
 
-Step 1: Create a text file.
-    echo "This is my secret message" > message.txt
-
-Step 2: Encrypt the file.
+Step 2: Encrypt the file (enter a password when prompted):
     openssl enc -aes-256-cbc -salt -pbkdf2 -in message.txt -out message.enc
-Enter a password when prompted.
 
-Step 3: Decrypt the file.
+Step 3: Decrypt the file:
     openssl enc -d -aes-256-cbc -pbkdf2 -in message.enc -out decrypted.txt
-Enter the same password.
 
-Step 4: Check the decrypted content.
-    cat decrypted.txt
-You should see:
-    This is my secret message
+Step 4: Check the decrypted content:
+    Get-Content decrypted.txt
 
-Part B: Asymmetric encryption
-Asymmetric encryption uses two keys:
-- Public key: Used to encrypt data.
-- Private key: Used to decrypt data.
-
-Step 1: Generate a private key.
+Part B: Asymmetric encryption (RSA-2048) in PowerShell:
+Step 1: Generate private key:
     openssl genpkey -algorithm RSA -out private.pem -pkeyopt rsa_keygen_bits:2048
 
-Step 2: Extract the public key.
+Step 2: Extract public key:
     openssl pkey -in private.pem -pubout -out public.pem
 
-Step 3: Create a short message.
-    echo "Hello Cybersecurity" > secret.txt
+Step 3: Create a short message:
+    "Hello Cybersecurity" | Out-File -Encoding ascii secret.txt
 
-Step 4: Encrypt using the public key.
+Step 4: Encrypt with public key:
     openssl pkeyutl -encrypt -pubin -inkey public.pem -in secret.txt -out secret.enc
 
-Step 5: Decrypt using the private key.
+Step 5: Decrypt with private key:
     openssl pkeyutl -decrypt -inkey private.pem -in secret.enc -out recovered.txt
 
-Step 6: Verify.
-    cat recovered.txt
+Step 6: Verify:
+    Get-Content recovered.txt
 '@)
 $secs[7] += ,@('What to tell your teacher', @'
 "I demonstrated symmetric encryption using AES, where the same password is used for encryption and decryption. I also demonstrated asymmetric encryption using RSA, where the public key encrypts the data and the private key decrypts it."
@@ -1268,34 +1194,18 @@ Aim: To identify security vulnerabilities in a web application using OWASP ZAP.
 '@)
 $secs[8] += ,@('Guide (theory, steps, commands)', @'
 What is OWASP ZAP?
-OWASP ZAP (Zed Attack Proxy) is a web application security testing tool used to identify security weaknesses.
+OWASP ZAP (Zed Attack Proxy) is a web application security testing proxy.
 
-Installation:
-    sudo apt install zaproxy -y
-If the package isn't available, use the official ZAP installation method.
+Installation on Windows:
+    winget install OWASP.ZAP
 
 Perform the practical:
-Step 1: Open ZAP.
-    zaproxy
-
-Step 2: Select a temporary session.
-Step 3: Open your browser through ZAP's automated browser option.
-Step 4: Enter a local application URL, for example:
-    http://127.0.0.1:8080
-
-Step 5: Browse the application so ZAP can observe the requests.
-Step 6: Open the Alerts section.
-Step 7: Examine the findings.
-Common findings include:
-- Missing security headers.
-- Cookie security weaknesses.
-- Information disclosure.
-- Cross-site scripting indicators.
-- SQL injection indicators.
-
-Step 8: Generate a report.
-
-Important: Passive scanning observes traffic. Active scanning sends test requests that may modify application data. Use active scanning only against your own intentionally vulnerable lab application.
+1. Open OWASP ZAP from the Start Menu.
+2. Select a temporary session.
+3. Open your browser via ZAP's Automated/Manual Explore option.
+4. Visit a local test app URL, e.g.: http://127.0.0.1:8080
+5. Inspect the Alerts tab for missing security headers, cookie flags, XSS, or SQLi indicators.
+6. Export/generate a report.
 '@)
 $secs[8] += ,@('What to tell your teacher', @'
 "I used OWASP ZAP as a proxy to inspect web application requests and responses. I analyzed the security alerts to identify potential vulnerabilities and understand how they can be fixed."
@@ -1316,50 +1226,22 @@ Aim: To understand SQL injection vulnerabilities and demonstrate how they can be
 '@)
 $secs[9] += ,@('Guide (theory, steps, commands)', @'
 What is SQL Injection?
-SQL Injection is a web application vulnerability in which an attacker manipulates database queries through untrusted user input.
+SQL Injection occurs when untrusted user input manipulates a database SQL query.
 
-Part A: Understand the vulnerability
-Consider this SQL query:
-    SELECT * FROM users
-    WHERE username = 'admin'
-    AND password = '12345';
+Part A: Set up DVWA on Windows
+Option 1 (Docker Desktop):
+    docker run --rm -it -p 80:80 vulnerables/web-dvwa
+  Then open: http://127.0.0.1/
 
-Suppose an application directly combines user input with this query. An attacker might enter specially crafted SQL syntax to change the query's meaning.
-For a controlled demonstration, use a local vulnerable application such as DVWA (Damn Vulnerable Web Application).
+Option 2 (XAMPP):
+  Install XAMPP (Apache + MariaDB + PHP), place DVWA in C:\xampp\htdocs\DVWA, start Apache & MySQL, and open http://127.0.0.1/DVWA/
 
-Part B: Set up DVWA
-We will use Docker-free installation with your existing Kali environment, PHP and MariaDB/MySQL.
+Part B: Perform the demonstration
+1. Log in to DVWA (admin / password) and create/reset the database.
+2. Set DVWA Security to Low.
+3. Open SQL Injection and test user input behavior.
 
-Install the required packages:
-    sudo apt install apache2 mariadb-server php php-mysqli php-gd git -y
-
-Start the services:
-    sudo service apache2 start
-    sudo service mariadb start
-
-Download DVWA:
-    cd /var/www/html
-    sudo git clone https://github.com/digininja/DVWA.git
-
-Set up the configuration:
-    cd /var/www/html/DVWA/config
-    sudo cp config.inc.php.dist config.inc.php
-Set the appropriate database credentials in the configuration file and create the DVWA database and user.
-
-Open:
-    http://127.0.0.1/DVWA/
-Follow the setup page to create the database.
-
-Part C: Perform the demonstration
-1. Log in to DVWA.
-2. Set the security level to Low.
-3. Open the SQL Injection section.
-4. Examine how the application handles user input.
-5. Test how input can change the database query and observe the results.
-
-Part D: Prevention
-Use parameterized queries instead of directly joining user input into SQL.
-Python example:
+Part C: Prevention (Python parameterized query):
     cursor.execute(
         "SELECT * FROM users WHERE username = %s",
         (username,)
@@ -1383,36 +1265,19 @@ Aim: To understand XSS vulnerabilities and demonstrate their prevention.
 '@)
 $secs[10] += ,@('Guide (theory, steps, commands)', @'
 What is XSS?
-Cross-Site Scripting is a web security vulnerability in which malicious JavaScript executes in another user's browser through an application that does not properly handle untrusted input.
+Cross-Site Scripting (XSS) executes untrusted JavaScript in a user's browser.
 
-Part A: Understand XSS
-Suppose a website accepts a user's name and displays it. An unsafe application might directly insert the input into HTML.
-For example, in a controlled local test:
+Part A: Perform the practical on Windows
+1. Open DVWA in your browser (from Practical 9).
+2. Set DVWA Security to Low.
+3. Open XSS (Reflected) and test:
     <script>alert('XSS Demonstration')</script>
-If the application incorrectly handles the input, the browser may execute the JavaScript and display an alert.
 
-Part B: Perform the practical
-You can use the same DVWA installation from Practical 9.
-1. Open DVWA.
-2. Select DVWA Security and set the security level to Low.
-3. Open the XSS (Reflected) section.
-4. Enter your own test input and observe the browser response.
-5. Understand whether the input is treated as text or executable HTML/JavaScript.
-Only test in your local DVWA environment.
-
-Part C: Prevention
-Use proper output encoding.
-Python example:
-    import html
-
-    user_input = "<script>alert('XSS')</script>"
-    safe_output = html.escape(user_input)
-    print(safe_output)
+Part B: Prevention demo in PowerShell (Python):
+    python -c "import html; u = \"<script>alert('XSS')</script>\"; print(html.escape(u))"
 
 Output:
     &lt;script&gt;alert(&#x27;XSS&#x27;)&lt;/script&gt;
-
-The browser displays the input as text rather than executing it as HTML.
 '@)
 $secs[10] += ,@('What to tell your teacher', @'
 "I demonstrated reflected XSS using DVWA. I learned that improper handling of user input can cause JavaScript to execute in a victim's browser. Output encoding and safe handling of user input help prevent XSS."
@@ -1433,56 +1298,33 @@ Aim: To implement secure coding practices in a programming project.
 '@)
 $secs[11] += ,@('Guide (theory, steps, commands)', @'
 What is secure coding?
-Secure coding means writing programs in a way that reduces security vulnerabilities and protects sensitive information.
-For this practical, we'll use Python (already available in Kali).
+Writing programs that validate input, encode output, and hash passwords safely.
 
-Perform the practical:
-Step 1: Create a Python file.
-    nano secure_app.py
+Perform the practical in PowerShell:
+Step 1: Create secure_app.py:
+    @'
+    import hashlib, re, html
 
-Step 2: Write this code:
-    import hashlib
-    import re
-    import html
-
-    # Input validation
     username = input("Enter username: ")
     if not re.fullmatch(r"[a-zA-Z0-9_]{3,20}", username):
         print("Invalid username")
     else:
         print("Valid username")
 
-    # Password hashing demonstration
     password = "MyPassword123"
     hashed_password = hashlib.sha256(password.encode()).hexdigest()
     print("Password Hash:", hashed_password)
 
-    # Safe HTML output
     user_input = "<script>alert('XSS')</script>"
-    safe_input = html.escape(user_input)
-    print("Safe Output:", safe_input)
+    print("Safe Output:", html.escape(user_input))
+    '@ | Out-File -Encoding utf8 secure_app.py
 
-Step 3: Save and execute.
-    python3 secure_app.py
+Step 2: Run the script:
+    python secure_app.py
 
-Step 4: Enter different usernames.
-Try:
-    rahul123
-Then try:
-    rahul@123
-Observe the validation results.
-
-Important concepts:
-  Secure coding practice  | Purpose
-  ------------------------+-------------------------------------
-  Input validation        | Reject invalid input
-  Output encoding         | Prevent XSS
-  Password hashing        | Avoid storing plain passwords
-  Parameterized queries   | Prevent SQL injection
-  Access control          | Restrict unauthorized users
-  Error handling          | Avoid exposing sensitive information
-
-Note: SHA-256 demonstrates hashing, but real password storage should use Argon2id, bcrypt, or scrypt with appropriate salts and work factors.
+Step 3: Test with:
+    rahul123   (Valid)
+    rahul@123  (Invalid)
 '@)
 $secs[11] += ,@('What to tell your teacher', @'
 "I implemented secure coding techniques in Python, including input validation, password hashing and output encoding. These techniques help prevent common security vulnerabilities."
@@ -1502,42 +1344,28 @@ Aim: To create and verify digital signatures using GPG.
 '@)
 $secs[12] += ,@('Guide (theory, steps, commands)', @'
 What is GPG?
-GPG stands for GNU Privacy Guard. It is used for encryption, decryption and digital signatures.
+GPG (GNU Privacy Guard) provides encryption and digital signatures.
 
-A digital signature helps verify:
-- Authenticity: Who signed the file?
-- Integrity: Has the file been modified?
-- Non-repudiation: Provides evidence that the holder of the signing key signed it.
+Installation on Windows:
+    winget install GnuPG.Gpg4win
 
-Installation:
-    sudo apt install gnupg -y
-
-Perform the practical:
-Step 1: Generate a key pair.
+Perform the practical (PowerShell / CMD):
+Step 1: Generate a key pair:
     gpg --full-generate-key
-Select the key type and size, and enter your name and email.
 
-Step 2: List your keys.
+Step 2: List your keys:
     gpg --list-keys
 
-Step 3: Create a sample file.
-    echo "This is my digital signature practical" > document.txt
+Step 3: Create a sample file:
+    "This is my digital signature practical" | Out-File -Encoding ascii document.txt
 
-Step 4: Sign the document.
+Step 4: Sign the document (creates document.txt.asc):
     gpg --clearsign document.txt
-This creates:
-    document.txt.asc
 
-Step 5: Verify the signature.
+Step 5: Verify the signature:
     gpg --verify document.txt.asc
 
-Step 6: Modify the original signed content in a separate copy and verify again to understand signature failure.
-
-How does it work?
-1. GPG calculates a hash of the document.
-2. The hash is signed using the private key.
-3. The receiver verifies the signature using the public key.
-4. If the content is modified, verification fails.
+Step 6: Modify a copy of document.txt.asc and run gpg --verify again to observe signature failure.
 '@)
 $secs[12] += ,@('What to tell your teacher', @'
 "I generated a GPG key pair and digitally signed a document using my private key. Then I verified the signature using the public key to demonstrate document authenticity and integrity."
@@ -1557,24 +1385,19 @@ Aim: To analyze network traffic and identify security-related information using 
 '@)
 $secs[13] += ,@('Guide (theory, steps, commands)', @'
 What is Wireshark?
-Wireshark is a network protocol analyzer that captures and examines packets travelling through a network interface.
+Wireshark captures and analyzes network packets.
 
-Installation:
-    sudo apt install wireshark -y
+Installation on Windows:
+    winget install WiresharkFoundation.Wireshark
 
 Perform the practical:
-Step 1: Start Wireshark.
-    wireshark
-
-Step 2: Select your network interface (e.g. eth0, ens33, wlan0).
+Step 1: Open Wireshark from the Start Menu.
+Step 2: Select your active interface (Wi-Fi, Ethernet, or Adapter for loopback traffic capture).
 Step 3: Start capturing packets.
+Step 4: Open PowerShell or CMD and generate ICMP traffic (note -n on Windows):
+    ping -n 4 google.com
 
-Step 4: Open another terminal and generate traffic.
-    ping -c 4 google.com
-
-Step 5: Return to Wireshark. You should see packets appearing in the capture window.
-
-Step 6: Apply display filters.
+Step 5: Apply display filters in Wireshark:
   Filter               | Purpose
   ---------------------+----------------------------------
   icmp                 | Shows ICMP packets
@@ -1582,16 +1405,9 @@ Step 6: Apply display filters.
   tcp                  | Shows TCP packets
   udp                  | Shows UDP packets
   http                 | Shows HTTP packets
-  ip.addr == 127.0.0.1 | Shows packets involving localhost
+  ip.addr == 127.0.0.1 | Shows localhost packets
 
-Step 7: Select a packet and examine:
-- Source IP address.
-- Destination IP address.
-- Protocol.
-- Packet length.
-- Packet details.
-
-Step 8: Stop capturing and save your capture as a .pcapng file if required.
+Step 6: Inspect Source IP, Destination IP, Protocol, and Length, then save as .pcapng.
 '@)
 $secs[13] += ,@('What to tell your teacher', @'
 "I used Wireshark to capture and analyze network packets. I generated ICMP traffic using ping and applied protocol filters to examine source addresses, destination addresses and packet information."
@@ -1608,7 +1424,7 @@ $nums = @(0,2,3,4,5,6,7,8,9,10,11,12,13)
 
 while ($true) {
   Write-Host ""
-  Write-Host "========== CS Lab: Security Practicals =========="
+  Write-Host "========== CS Lab: Security Practicals (Windows) =========="
   Write-Host ""
   foreach ($i in $nums) { Write-Host ("{0,4}. {1}" -f $i, $names[$i]) }
   Write-Host ""
