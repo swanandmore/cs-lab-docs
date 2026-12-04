@@ -1558,12 +1558,167 @@ ping -c 4 google.com""",
             "done",
             "exit",
             "#>",
-            "# CS Lab - menu viewer (PowerShell). Usage: irm <url> | iex",
+            "# CS Lab - View / Run menu (PowerShell). Usage: irm <url> | iex",
             "$names = @{}",
             "$tags = @{}",
             "$secs = @{}",
+            "$runs = @{}",
         ]
     )
+
+    ps_run_cmds = {
+        0: r"""Write-Host "=== Windows Setup & Tool Check ==="
+foreach ($cmd in @("nmap --version", "openssl version", "gpg --version", "python --version", "git --version")) {
+  Write-Host ">>> $cmd"
+  try { Invoke-Expression $cmd | Select-Object -First 2 } catch { Write-Host "Not installed / not in PATH" }
+  Write-Host ""
+}
+$ans = Read-Host "Install missing tools via winget? (nmap, openssl, gpg4win, wireshark, python, zap) [y/N]"
+if ($ans -match '^[yY]$') {
+  foreach ($pkg in @("Insecure.Nmap", "ShiningLight.OpenSSL.Light", "GnuPG.Gpg4win", "WiresharkFoundation.Wireshark", "Python.Python.3.12", "OWASP.ZAP")) {
+    winget install --id $pkg --accept-source-agreements --accept-package-agreements
+  }
+}""",
+        2: r"""Write-Host "=== Practical 2: Nmap (Windows) ==="
+ipconfig | Select-String "IPv4|Adapter"
+Write-Host ""
+Write-Host ">>> Test-NetConnection 127.0.0.1 -Port 80"
+Test-NetConnection 127.0.0.1 -Port 80
+if (Get-Command nmap -ErrorAction SilentlyContinue) {
+  Write-Host ">>> nmap 127.0.0.1"
+  nmap 127.0.0.1
+  Write-Host ">>> nmap -sV 127.0.0.1"
+  nmap -sV 127.0.0.1
+  Write-Host ">>> nmap -p 22,80,443 127.0.0.1"
+  nmap -p 22,80,443 127.0.0.1
+} else {
+  Write-Host "nmap not found. Install with: winget install Insecure.Nmap"
+}""",
+        3: r"""Write-Host "=== Practical 3: OpenVAS / GVM ==="
+if (Get-Command docker -ErrorAction SilentlyContinue) {
+  $ans = Read-Host "Start OpenVAS/GVM via Docker (port 9392)? [y/N]"
+  if ($ans -match '^[yY]$') {
+    docker run -d -p 9392:9392 --name gvm immauss/openvas
+    Write-Host "Open in browser: https://127.0.0.1:9392"
+  }
+} else {
+  Write-Host "OpenVAS/GVM requires Docker Desktop on Windows or a Kali Linux VM."
+  Write-Host "Once running, open: https://127.0.0.1:9392"
+}""",
+        4: r"""Write-Host "=== Practical 4: John the Ripper (Windows) ==="
+$dir = Join-Path $env:USERPROFILE "cs-lab\p4"
+New-Item -ItemType Directory -Force -Path $dir | Out-Null
+Set-Location $dir
+"hello123" | Out-File -Encoding ascii password.txt
+python -c "import hashlib; print(hashlib.sha256(b'hello123').hexdigest())" | Out-File -Encoding ascii hash.txt
+@("password","hello123","admin123","welcome") | Out-File -Encoding ascii wordlist.txt
+Write-Host "Created password.txt, hash.txt, wordlist.txt in $dir"
+if (Get-Command john -ErrorAction SilentlyContinue) {
+  john --format=raw-sha256 --wordlist=wordlist.txt hash.txt
+  john --show --format=raw-sha256 hash.txt
+} else {
+  Write-Host "john.exe not in PATH. Download John the Ripper Jumbo for Windows or run in Kali/WSL."
+}""",
+        5: r"""Write-Host "=== Practical 5: Windows Firewall ==="
+Get-NetFirewallProfile | Select-Object Name, Enabled
+$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+if (-not $isAdmin) {
+  Write-Host "Note: Run PowerShell as Administrator to add/remove firewall rules."
+} else {
+  Write-Host ">>> Creating test rule 'Block 8080'..."
+  New-NetFirewallRule -DisplayName "Block 8080" -Direction Inbound -LocalPort 8080 -Protocol TCP -Action Block | Out-Null
+  Get-NetFirewallRule -DisplayName "Block 8080" | Select-Object DisplayName, Enabled, Action
+  [void](Read-Host "Press Enter to remove the test 'Block 8080' rule")
+  Remove-NetFirewallRule -DisplayName "Block 8080"
+  Write-Host "Removed test rule."
+}""",
+        6: r"""Write-Host "=== Practical 6: Snort (Windows) ==="
+Get-NetAdapter | Select-Object Name, Status, MacAddress
+if (Test-Path "C:\Snort\bin\snort.exe") {
+  & "C:\Snort\bin\snort.exe" -V
+  & "C:\Snort\bin\snort.exe" -W
+} else {
+  Write-Host "Snort not found at C:\Snort\bin\snort.exe. Install from snort.org + Npcap."
+}""",
+        7: r"""Write-Host "=== Practical 7: OpenSSL (Windows) ==="
+$ossl = Get-Command openssl -ErrorAction SilentlyContinue
+if (-not $ossl -and (Test-Path "C:\Program Files\Git\usr\bin\openssl.exe")) { $ossl = "C:\Program Files\Git\usr\bin\openssl.exe" }
+if (-not $ossl) { Write-Host "openssl not found. Install via: winget install ShiningLight.OpenSSL.Light"; return }
+$dir = Join-Path $env:USERPROFILE "cs-lab\p7"
+New-Item -ItemType Directory -Force -Path $dir | Out-Null
+Set-Location $dir
+"This is my secret message" | Out-File -Encoding ascii message.txt
+& $ossl enc -aes-256-cbc -salt -pbkdf2 -pass pass:lab123 -in message.txt -out message.enc
+& $ossl enc -d -aes-256-cbc -pbkdf2 -pass pass:lab123 -in message.enc -out decrypted.txt
+Write-Host "Symmetric Decrypted:" (Get-Content decrypted.txt)
+& $ossl genpkey -algorithm RSA -out private.pem -pkeyopt rsa_keygen_bits:2048 2>$null
+& $ossl pkey -in private.pem -pubout -out public.pem 2>$null
+"Hello Cybersecurity" | Out-File -Encoding ascii secret.txt
+& $ossl pkeyutl -encrypt -pubin -inkey public.pem -in secret.txt -out secret.enc
+& $ossl pkeyutl -decrypt -inkey private.pem -in secret.enc -out recovered.txt
+Write-Host "Asymmetric Recovered:" (Get-Content recovered.txt)""",
+        8: r"""Write-Host "=== Practical 8: OWASP ZAP ==="
+$zap = Get-Command zaproxy -ErrorAction SilentlyContinue
+if ($zap) { Start-Process zaproxy }
+elseif (Test-Path "C:\Program Files\ZAP\Zed Attack Proxy\ZAP.exe") { Start-Process "C:\Program Files\ZAP\Zed Attack Proxy\ZAP.exe" }
+else { Write-Host "OWASP ZAP not found. Install with: winget install OWASP.ZAP" }""",
+        9: r"""Write-Host "=== Practical 9: SQL Injection (DVWA) ==="
+if (Get-Command docker -ErrorAction SilentlyContinue) {
+  $ans = Read-Host "Run DVWA in Docker on http://127.0.0.1/? [y/N]"
+  if ($ans -match '^[yY]$') {
+    docker run --rm -d -p 80:80 --name dvwa vulnerables/web-dvwa
+    Start-Process "http://127.0.0.1/"
+  }
+} else {
+  Write-Host "Start XAMPP (Apache + MySQL) or Docker, then open http://127.0.0.1/DVWA/"
+}""",
+        10: r"""Write-Host "=== Practical 10: XSS Prevention Demo ==="
+python -c "import html; u = '<script>alert(1)</script>'; print('Raw: ', u); print('Safe:', html.escape(u))"
+Write-Host "For DVWA Reflected XSS, open: http://127.0.0.1/DVWA/vulnerabilities/xss_r/" """,
+        11: r"""Write-Host "=== Practical 11: Secure Coding Practices ==="
+$dir = Join-Path $env:USERPROFILE "cs-lab\p11"
+New-Item -ItemType Directory -Force -Path $dir | Out-Null
+Set-Location $dir
+@(
+  'import hashlib, re, html'
+  ''
+  'username = input("Enter username: ")'
+  'if not re.fullmatch(r"[a-zA-Z0-9_]{3,20}", username):'
+  '    print("Invalid username")'
+  'else:'
+  '    print("Valid username")'
+  ''
+  'password = "MyPassword123"'
+  'hashed_password = hashlib.sha256(password.encode()).hexdigest()'
+  'print("Password Hash:", hashed_password)'
+  ''
+  'user_input = "<script>alert(''XSS'')</script>"'
+  'print("Safe Output:", html.escape(user_input))'
+) | Out-File -Encoding utf8 secure_app.py
+python secure_app.py""",
+        12: r"""Write-Host "=== Practical 12: Digital Signature using GPG ==="
+if (-not (Get-Command gpg -ErrorAction SilentlyContinue)) {
+  Write-Host "gpg not found. Install with: winget install GnuPG.Gpg4win"
+  return
+}
+$dir = Join-Path $env:USERPROFILE "cs-lab\p12"
+New-Item -ItemType Directory -Force -Path $dir | Out-Null
+Set-Location $dir
+$hasKey = gpg --list-secret-keys --with-colons | Select-String "^sec"
+if (-not $hasKey) { gpg --full-generate-key }
+gpg --list-keys
+"This is my digital signature practical" | Out-File -Encoding ascii document.txt
+gpg --clearsign --yes document.txt
+gpg --verify document.txt.asc""",
+        13: r"""Write-Host "=== Practical 13: Network Traffic Analysis (Wireshark) ==="
+if (Test-Path "C:\Program Files\Wireshark\Wireshark.exe") {
+  Start-Process "C:\Program Files\Wireshark\Wireshark.exe"
+} else {
+  Write-Host "Wireshark not found. Install with: winget install WiresharkFoundation.Wireshark"
+}
+Write-Host ">>> Generating ICMP traffic: ping -n 4 google.com"
+ping -n 4 google.com""",
+    }
 
     for p in PRACTICALS:
         n = p["num"]
@@ -1574,9 +1729,13 @@ ping -c 4 google.com""",
         lines.append(f"$secs[{n}] = @()")
         for sec_title, sec_body in p["sections"]:
             ps_sec = sec_title.replace("'", "''")
+            ps_body = WINDOWS_GUIDES.get(n, sec_body) if sec_title in ("Setup guide", "Guide (theory, steps, commands)") else sec_body
             lines.append(f"$secs[{n}] += ,@('{ps_sec}', @'")
-            lines.append(sec_body)
+            lines.append(ps_body)
             lines.append("'@)")
+        lines.append(f"$runs[{n}] = @'")
+        lines.append(ps_run_cmds[n])
+        lines.append("'@")
 
     lines.extend(
         [
@@ -1584,7 +1743,7 @@ ping -c 4 google.com""",
             "",
             "while ($true) {",
             '  Write-Host ""',
-            '  Write-Host "========== CS Lab: Security Practicals (View / Run) =========="',
+            '  Write-Host "========== CS Lab: Security Practicals (View / Run - Windows) =========="',
             '  Write-Host ""',
             '  foreach ($i in $nums) { Write-Host ("{0,4}. {1}" -f $i, $names[$i]) }',
             '  Write-Host ""',
@@ -1593,8 +1752,21 @@ ping -c 4 google.com""",
             "  if ($c -match '^[qQ]$') { break }",
             "  $n = 0",
             "  if ([int]::TryParse($c, [ref]$n) -and $names.ContainsKey($n)) {",
-            '    $act = Read-Host "  [v] View guide  [b] Back (Run mode is for Kali/Linux bash)"',
+            '    $act = Read-Host "  [v] View guide  [r] Run in new PowerShell  [c] Run here  [b] Back"',
             "    if ($act -match '^[bB]$') { continue }",
+            "    if ($act -match '^[rRcC]$') {",
+            '      $tmp = Join-Path $env:TEMP ("cs_lab_p{0}.ps1" -f $n)',
+            '      $runs[$n] | Out-File -Encoding utf8 -FilePath $tmp',
+            "      if ($act -match '^[rR]$') {",
+            '        Start-Process powershell -ArgumentList @("-NoExit", "-ExecutionPolicy", "Bypass", "-File", $tmp)',
+            '        Write-Host ("Launched Practical {0} in a new PowerShell window." -f $n)',
+            "      } else {",
+            "        & $tmp",
+            '        Write-Host ""',
+            '        [void](Read-Host "Press Enter for menu")',
+            "      }",
+            "      continue",
+            "    }",
             '    Write-Host ""',
             '    if ($n -eq 0) { Write-Host ("===== {0} =====" -f $names[$n]) } else { Write-Host ("===== Practical {0}: {1} =====" -f $n, $names[$n]) }',
             '    if ($tags[$n]) { Write-Host ("({0})" -f $tags[$n]) }',
